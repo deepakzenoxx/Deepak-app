@@ -1,0 +1,161 @@
+package com.zenox.phonemonitorpro
+
+import android.app.Activity
+import android.os.Bundle
+import android.os.BatteryManager
+import android.content.Context
+import android.graphics.Color
+import android.view.Gravity
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
+import android.os.Build
+import android.os.StatFs
+import java.io.File
+
+class MainActivity : Activity() {
+
+    private lateinit var content: LinearLayout
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        val scroll = ScrollView(this)
+        content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(22, 25, 22, 25)
+            setBackgroundColor(Color.rgb(12, 12, 16))
+        }
+
+        scroll.addView(content)
+        setContentView(scroll)
+
+        addText("PHONE MONITOR PRO", 27, Color.WHITE, true)
+        addText("Device Information Dashboard", 14, Color.LTGRAY)
+
+        addSection("BATTERY")
+        val battery = registerReceiver(
+            null,
+            android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED)
+        )
+
+        val level = battery?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+        val scale = battery?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100
+        val percent = if (scale > 0) level * 100 / scale else -1
+        val temp = battery?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) ?: 0
+        val voltage = battery?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0) ?: 0
+        val status = battery?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
+
+        addInfo("Battery level", "$percent%")
+        addInfo("Temperature", "${temp / 10.0} °C")
+        addInfo("Voltage", "$voltage mV")
+        addInfo("Charging status", when (status) {
+            BatteryManager.BATTERY_STATUS_CHARGING -> "Charging"
+            BatteryManager.BATTERY_STATUS_FULL -> "Full"
+            BatteryManager.BATTERY_STATUS_DISCHARGING -> "Discharging"
+            else -> "Unknown"
+        })
+
+        addSection("PROCESSOR")
+        addInfo("Device model", Build.MODEL)
+        addInfo("Manufacturer", Build.MANUFACTURER)
+        addInfo("Android version", Build.VERSION.RELEASE)
+        addInfo("Processor", Build.SUPPORTED_ABIS.joinToString())
+        addInfo("CPU cores", Runtime.getRuntime().availableProcessors().toString())
+
+        addSection("MEMORY")
+        val runtime = Runtime.getRuntime()
+        val totalRam = (runtime.maxMemory() / 1024 / 1024)
+        val usedRam = (runtime.totalMemory() - runtime.freeMemory()) / 1024 / 1024
+        addInfo("App memory limit", "$totalRam MB")
+        addInfo("App memory used", "$usedRam MB")
+
+        addSection("STORAGE")
+        val stat = StatFs(filesDir.absolutePath)
+        val total = stat.totalBytes / (1024 * 1024 * 1024)
+        val free = stat.availableBytes / (1024 * 1024 * 1024)
+        addInfo("Total storage", "$total GB")
+        addInfo("Free storage", "$free GB")
+
+        addSection("DISPLAY")
+        val metrics = resources.displayMetrics
+        addInfo("Resolution", "${metrics.widthPixels} × ${metrics.heightPixels}")
+        addInfo("Density", "${metrics.densityDpi} DPI")
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            val refresh = windowManager.defaultDisplay.refreshRate
+            addInfo("Refresh rate", "${"%.1f".format(refresh)} Hz")
+        }
+
+        addSection("SENSORS")
+        val manager = getSystemService(Context.SENSOR_SERVICE) as android.hardware.SensorManager
+        val sensors = manager.getSensorList(android.hardware.Sensor.TYPE_ALL)
+        addInfo("Available sensors", sensors.size.toString())
+        sensors.forEach {
+            addInfo(it.name, it.vendor)
+        }
+
+        addSection("CAMERA")
+        addInfo("Camera information", "Camera details depend on device access and hardware support.")
+
+        addText("PHONE MONITOR PRO • Device report", 12, Color.GRAY)
+    }
+
+    private fun addSection(title: String) {
+        val view = TextView(this).apply {
+            text = title
+            textSize = 17f
+            setTextColor(Color.rgb(0, 210, 180))
+            setPadding(0, 24, 0, 10)
+        }
+        content.addView(view)
+    }
+
+    private fun addInfo(label: String, value: String) {
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(15, 12, 15, 12)
+            setBackgroundColor(Color.rgb(28, 28, 36))
+        }
+
+        val name = TextView(this).apply {
+            text = label
+            textSize = 13f
+            setTextColor(Color.LTGRAY)
+        }
+
+        val data = TextView(this).apply {
+            text = value
+            textSize = 16f
+            setTextColor(Color.WHITE)
+            setPadding(0, 5, 0, 0)
+        }
+
+        card.addView(name)
+        card.addView(data)
+
+        val params = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        )
+        params.bottomMargin = 9
+        content.addView(card, params)
+    }
+
+    private fun addText(
+        value: String,
+        size: Int,
+        color: Int,
+        bold: Boolean = false
+    ) {
+        val view = TextView(this).apply {
+            text = value
+            textSize = size.toFloat()
+            setTextColor(color)
+            gravity = Gravity.START
+            if (bold) setTypeface(null, android.graphics.Typeface.BOLD)
+            setPadding(0, 5, 0, 5)
+        }
+        content.addView(view)
+    }
+    }
